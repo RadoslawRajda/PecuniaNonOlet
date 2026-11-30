@@ -7,6 +7,23 @@ import {isAllowedHttpsNavigation} from '../webViewSecurity';
 
 type CaptchaMessage = {type?: string; token?: string; height?: number};
 
+function isAllowedTurnstileNavigation(url: string): boolean {
+  if (url === 'about:blank' || url === 'about:srcdoc') return true;
+  try {
+    const parsed = new URL(url);
+    const hostname = parsed.hostname.toLowerCase();
+    const isCloudflare = hostname === 'challenges.cloudflare.com'
+      || hostname.endsWith('.challenges.cloudflare.com');
+    return isCloudflare
+      && parsed.protocol === 'https:'
+      && !parsed.username
+      && !parsed.password
+      && !parsed.port;
+  } catch {
+    return false;
+  }
+}
+
 export function TurnstileCaptcha({
   onToken,
   resetKey,
@@ -35,7 +52,7 @@ export function TurnstileCaptcha({
   }
 
   const siteKey = JSON.stringify(TURNSTILE_SITE_KEY);
-  const html = `<!doctype html><html><head><meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src https://challenges.cloudflare.com; frame-src https://challenges.cloudflare.com; connect-src https://challenges.cloudflare.com; style-src 'unsafe-inline'; img-src data: https://challenges.cloudflare.com; base-uri 'none'; form-action 'none'"><style>
+  const html = `<!doctype html><html><head><meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src https://challenges.cloudflare.com https://*.challenges.cloudflare.com 'unsafe-inline'; frame-src https://challenges.cloudflare.com https://*.challenges.cloudflare.com; connect-src https://challenges.cloudflare.com https://*.challenges.cloudflare.com; style-src 'unsafe-inline'; img-src data: https://challenges.cloudflare.com https://*.challenges.cloudflare.com; base-uri 'none'; form-action 'none'"><style>
     html,body{margin:0;padding:0;background:transparent;color:#a1a1aa;font:14px -apple-system,BlinkMacSystemFont,sans-serif;overflow:hidden}
     #widget{width:100%;min-height:65px;display:flex;align-items:center;justify-content:center}
   </style></head><body><div id="widget"></div></body></html>`;
@@ -64,17 +81,23 @@ export function TurnstileCaptcha({
         originWhitelist={['*']}
         onShouldStartLoadWithRequest={request =>
           request.url === 'about:blank'
+          || request.url === 'about:srcdoc'
           || isAllowedHttpsNavigation(request.url, ['pecunianonolet.local'])
+          || isAllowedTurnstileNavigation(request.url)
         }
         injectedJavaScript={injectedJavaScript}
         javaScriptEnabled
         domStorageEnabled
+        thirdPartyCookiesEnabled
+        sharedCookiesEnabled
+        allowFileAccess
+        allowContentAccess
+        allowsInlineMediaPlayback
         mixedContentMode="never"
         scrollEnabled={false}
         bounces={false}
         style={[styles.webview, {height}]}
         onMessage={(event: WebViewMessageEvent) => {
-          if (!isAllowedHttpsNavigation(event.nativeEvent.url, ['pecunianonolet.local'])) return;
           try {
             const message = JSON.parse(event.nativeEvent.data) as CaptchaMessage;
             if (message.type === 'success' && typeof message.token === 'string' && message.token.length > 0 && message.token.length <= 4096) onToken(message.token);
