@@ -283,13 +283,21 @@ def reauthenticate_google_identity(
     if not allowed:
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Wyzwanie Google wygasło.")
     identity = verify_identity()
-    if identity.authenticated_at is None:
+    # Android Credential Manager may omit auth_time. Match the account-linking
+    # fallback: accept only its fresh, nonce-bound native token's signed iat.
+    if identity.authenticated_at is None and not identity.android_native_token:
         raise HTTPException(
             status.HTTP_503_SERVICE_UNAVAILABLE,
             "Google nie zwrócił wymaganego potwierdzenia wieku sesji. "
             "Skonfiguruj Session age claims dla aplikacji Google.",
         )
-    if identity.authenticated_at > now + 30 or now - identity.authenticated_at > 300:
+    provider_proof_at = (
+        identity.authenticated_at
+        if identity.authenticated_at is not None
+        else identity.issued_at
+    )
+    allowed_future_skew = 30 if identity.authenticated_at is not None else 60
+    if provider_proof_at > now + allowed_future_skew or now - provider_proof_at > 300:
         raise HTTPException(
             status.HTTP_401_UNAUTHORIZED, "Google nie potwierdził świeżego logowania."
         )
@@ -321,7 +329,7 @@ def reauthenticate_google_identity(
             db,
             session.user.id,
             authentication_method="google",
-            provider_authenticated_at=identity.authenticated_at,
+            provider_authenticated_at=provider_proof_at,
             now=now,
         )
     return AuthResponse(
