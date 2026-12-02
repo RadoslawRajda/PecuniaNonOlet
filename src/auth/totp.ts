@@ -2,15 +2,13 @@ export function isValidTotpProvisioningUri(value: unknown): value is string {
   if (typeof value !== 'string') return false;
 
   try {
-    const uri = new URL(value);
-    return uri.protocol === 'otpauth:'
-      && uri.hostname === 'totp'
-      && !uri.username
-      && !uri.password
-      && !uri.port
-      && uri.pathname.length > 1
-      && Boolean(uri.searchParams.get('secret'))
-      && !uri.hash;
+    const match = /^otpauth:\/\/totp\/([^?#]+)\?([^#]+)$/.exec(value);
+    if (!match) return false;
+
+    const params = new URLSearchParams(match[2]);
+    return Boolean(decodeURIComponent(match[1]))
+      && Boolean(params.get('secret'))
+      && !params.has('counter');
   } catch {
     return false;
   }
