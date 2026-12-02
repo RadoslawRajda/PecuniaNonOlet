@@ -67,6 +67,25 @@ W developmentzie backend wystawia HTTPS z certyfikatem podpisanym przez lokalny 
 
 Port HTTP 8001 służy wyłącznie do pobrania publicznego CA i instrukcji. Nie wpisuj tam haseł ani danych konta. Jeśli odciski SHA-256 są różne, nie instaluj certyfikatu. Lokalny CA jest przeznaczony wyłącznie do developmentu w zaufanej sieci, nie do wdrożeń produkcyjnych.
 
+## Uprawnienia urządzenia
+
+Aplikacja korzysta z uprawnień systemowych tylko dla funkcji, które ich wymagają. Uprawnienia kamery i lokalizacji są proszone w kontekście funkcji, a automatyczny wybór waluty z lokalizacji jest opcjonalny.
+
+| Uprawnienie | Zastosowanie |
+| --- | --- |
+| Kamera | Skanowanie kodów QR. Aplikacja prosi o dostęp po otwarciu skanera. |
+| Lokalizacja podczas używania aplikacji | Opcjonalne automatyczne dobranie preferowanej waluty na podstawie kraju urządzenia. Na Androidzie używana jest lokalizacja przybliżona (`ACCESS_COARSE_LOCATION`); iOS prosi o `When In Use`. Aplikacja deklaruje, że nie zapisuje współrzędnych. Walutę można też wybrać ręcznie. |
+| Zdjęcia / obrazy | Wybranie zdjęcia profilowego z biblioteki urządzenia. Dostęp jest deklarowany dla systemowego selektora zdjęć; nie jest wymagany do pozostałych funkcji profilu. |
+| Internet (Android) | Połączenie z API oraz usługami logowania. To uprawnienie nie wyświetla osobnego okna zgody. |
+
+Na Androidzie deklaracje znajdują się w `android/app/src/main/AndroidManifest.xml`; dostęp do obrazów obejmuje `READ_MEDIA_IMAGES` oraz starsze `READ_EXTERNAL_STORAGE` dla Androida 12L i wcześniejszych. Na iOS opisy zgód kamery, lokalizacji i biblioteki zdjęć znajdują się w `ios/PecuniaNonOlet/Info.plist`. Odmowa lub zablokowanie opcjonalnej lokalizacji nie wyłącza ręcznego wyboru waluty.
+
+## Passkeys i Google Password Manager w developmentzie
+
+Passkeys zapisane w Google Password Manager mogą nie działać z lokalną developerską wersją aplikacji. Android wymaga powiązania aplikacji z domeną przez plik [Digital Asset Links](https://developer.android.com/identity/credential-manager/prerequisites), zawierający zgodny identyfikator pakietu i fingerprint SHA-256 certyfikatu podpisującego. W tym projekcie development używa domeny `.local` i certyfikatu debugowego; takie lokalne powiązanie nie stanowi zweryfikowanej konfiguracji dostępnej dla Google Password Manager. 
+
+Passkeys działają poprawnie z innymi aplikacjami, np. Samsung Pass.
+
 ## Strony aplikacji
 
 - **Strona główna, logowanie i rejestracja** — wejście do aplikacji; logowanie obsługuje hasło, passkey i Google, a rejestracja weryfikuje Turnstile.
@@ -75,7 +94,12 @@ Port HTTP 8001 służy wyłącznie do pobrania publicznego CA i instrukcji. Nie 
 - **Wymiana** — kursy walut NBP, wycena oraz potwierdzenie wymiany.
 - **Kod QR** — wybór skanowania kodu lub utworzenia kodu do wpłaty.
 - **Profil** — ustawienia konta, preferencje i opcje bezpieczeństwa; dostępne opcje zależą od roli.
-- **Analityka** — dla roli `analyst`: przegląd, użytkownicy, transakcje i zdarzenia audytu. Rejestracja tworzy zwykłe konto `user`; rolę analityka nadaje się po stronie backendu.
+- **Przegląd analityczny** — strona analityczna  z podsumowującymi metrykami aplikacji.
+- **Użytkownicy** — strona analityczna z listą kont, filtrem według roli i informacjami o liczbie rachunków oraz transakcji.
+- **Transakcje** — strona analityczna z listą operacji, filtrami rodzaju, statusu, użytkownika i daty oraz szczegółami kwot i kursu.
+- **Zdarzenia audytu** — strona analityczna z listą zdarzeń i filtrami akcji, typu obiektu, aktora i daty.
+
+Strony analityczne są dostępne wyłącznie dla roli `analyst`; każda ma własną zakładkę nawigacji. Rejestracja tworzy zwykłe konto `user`; rolę analityka nadaje się po stronie backendu.
 
 ## Struktura frontend
 
